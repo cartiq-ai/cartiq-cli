@@ -1,6 +1,6 @@
 # cartiq
 
-[![CI](https://github.com/cartiq-ai/cli/actions/workflows/ci.yml/badge.svg)](https://github.com/cartiq-ai/cli/actions/workflows/ci.yml)
+[![CI](https://github.com/cartiq-ai/cartiq-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/cartiq-ai/cartiq-cli/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 The command-line client for the [CartIQ](https://www.cartiq.net) commerce API: search
@@ -23,14 +23,14 @@ Facet coverage: color 96%
 ### Prebuilt binaries
 
 Download the archive for your platform from the
-[latest release](https://github.com/cartiq-ai/cli/releases/latest) (Linux x86_64/aarch64,
+[latest release](https://github.com/cartiq-ai/cartiq-cli/releases/latest) (Linux x86_64/aarch64,
 macOS Intel/Apple silicon, Windows x86_64), unpack it, and put `cartiq` on your `PATH`. Each
 archive has a `.sha256` checksum beside it.
 
 ```sh
 # example: macOS on Apple silicon
 VERSION=v0.1.0
-curl -LO https://github.com/cartiq-ai/cli/releases/download/$VERSION/cartiq-$VERSION-aarch64-apple-darwin.tar.gz
+curl -LO https://github.com/cartiq-ai/cartiq-cli/releases/download/$VERSION/cartiq-$VERSION-aarch64-apple-darwin.tar.gz
 tar xzf cartiq-$VERSION-aarch64-apple-darwin.tar.gz
 install cartiq-$VERSION-aarch64-apple-darwin/cartiq /usr/local/bin/
 ```
@@ -40,7 +40,7 @@ install cartiq-$VERSION-aarch64-apple-darwin/cartiq /usr/local/bin/
 With a Rust toolchain ([rustup](https://rustup.rs)):
 
 ```sh
-cargo install --git https://github.com/cartiq-ai/cli
+cargo install --git https://github.com/cartiq-ai/cartiq-cli
 ```
 
 ## Configure
@@ -153,7 +153,7 @@ With `--json`, the refusal body is also printed on stdout so a script can read `
 ## Use with AI agents
 
 To give an AI agent these tools directly, see the MCP server,
-[cartiq-ai/mcp](https://github.com/cartiq-ai/mcp).
+[cartiq-ai/cartiq-mcp](https://github.com/cartiq-ai/cartiq-mcp).
 
 ## Development
 
