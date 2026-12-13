@@ -1,0 +1,5057 @@
+{
+  "components": {
+    "headers": {
+      "RateLimitLimit": {
+        "description": "Requests allowed in this replica's window.",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "RateLimitRemaining": {
+        "description": "Requests left in this replica's window.",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "RetryAfter": {
+        "description": "Seconds until the rate window reopens.",
+        "schema": {
+          "type": "integer"
+        }
+      }
+    },
+    "responses": {
+      "Error400": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "`invalid_argument`, `invalid_gtin`, `unknown_parameter`, `repeated_parameter`, `region_mismatch`, `unknown_category`, `select_jurisdiction`"
+      },
+      "Error401": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "`missing_key`, `invalid_key`"
+      },
+      "Error403": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "`out_of_scope`, `origin_not_allowed`"
+      },
+      "Error404": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "`unknown_tool`, `not_in_epoch`, `jurisdiction_not_configured`"
+      },
+      "Error429": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "`rate_limited`, `quota_exhausted`, `app_budget_exhausted`",
+        "headers": {
+          "retry-after": {
+            "$ref": "#/components/headers/RetryAfter"
+          }
+        }
+      },
+      "Error500": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "`internal`"
+      },
+      "Error503": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "`capability_unavailable`, `jurisdiction_not_ready`, `draining`, `quota_unavailable`, `unavailable`"
+      },
+      "Error504": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "`timeout`"
+      }
+    },
+    "schemas": {
+      "Action": {
+        "description": "What an agent should do with the top answer.",
+        "oneOf": [
+          {
+            "const": "act",
+            "description": "Top hit clears the margin and confidence tests; safe to act on.",
+            "type": "string"
+          },
+          {
+            "const": "ask",
+            "description": "Supply a clarifying field before acting (`ask_for`).",
+            "type": "string"
+          },
+          {
+            "const": "refuse",
+            "description": "Top candidates are within noise, or nothing matched; present options, do not pick.\n\nCarries no `ask_for`. A refusal that also lists fields to supply is an ask wearing a\nrefusal's name, and an agent branching on `action` would never read the list.",
+            "type": "string"
+          }
+        ]
+      },
+      "Alternative": {
+        "description": "One product in the same competitive set.",
+        "properties": {
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "catalog_legitimacy": {
+            "format": "double",
+            "type": "number"
+          },
+          "image": {
+            "description": "Its picture at thumbnail size, as `search` answers it; absent where none was published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "in_stock": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "merchant_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "price_minor": {
+            "description": "The verified price of its representative offer, in `price_currency`. Absent where\nthe market has no price overlay or the offer has no verified price, never zero.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sku_id": {
+            "type": "string"
+          },
+          "title": {
+            "description": "`null` only when the member is not in this epoch's SKU store, which a graph baked\nfrom the same epoch should never produce.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verified_secs_ago": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sku_id",
+          "merchant_count",
+          "catalog_legitimacy"
+        ],
+        "type": "object"
+      },
+      "Alternatives": {
+        "description": "`alternatives`.",
+        "properties": {
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/Alternative"
+            },
+            "type": "array"
+          },
+          "epoch": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price_conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceConversion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How those prices were converted, when the caller asked for the native currency."
+          },
+          "price_currency": {
+            "description": "The currency of every price in this response.",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Present only when no competitive set could be determined, so the list is empty by\nmeasurement rather than by search.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sku_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku_id",
+          "price_currency",
+          "alternatives"
+        ],
+        "type": "object"
+      },
+      "AskFor": {
+        "description": "A field the caller should supply to raise confidence.",
+        "oneOf": [
+          {
+            "const": "gtin",
+            "description": "A GTIN / barcode — strongest Stage-0 signal.",
+            "type": "string"
+          },
+          {
+            "const": "brand",
+            "description": "Brand string when the title is ambiguous across houses.",
+            "type": "string"
+          },
+          {
+            "const": "hard_facet",
+            "description": "A hard facet (colour, size, pack) that would fire a veto or disambiguate.",
+            "type": "string"
+          },
+          {
+            "const": "mpn",
+            "description": "Manufacturer part number.",
+            "type": "string"
+          },
+          {
+            "const": "title_detail",
+            "description": "More title / descriptor context.",
+            "type": "string"
+          }
+        ]
+      },
+      "AssortmentGap": {
+        "description": "`assortment_gap`.",
+        "properties": {
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/AssortmentGapItem"
+            },
+            "type": "array"
+          },
+          "merchant": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "truncated": {
+            "description": "Whether the published list was capped, so this is not everything missing.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "merchant",
+          "gaps",
+          "truncated",
+          "note"
+        ],
+        "type": "object"
+      },
+      "AssortmentGapItem": {
+        "description": "One product the market's core merchants carry and this merchant does not.",
+        "properties": {
+          "core_merchants": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "demand": {
+            "format": "double",
+            "type": "number"
+          },
+          "sku_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku_id",
+          "core_merchants",
+          "demand"
+        ],
+        "type": "object"
+      },
+      "Blocker": {
+        "description": "Why an otherwise-plausible merge was not made.",
+        "oneOf": [
+          {
+            "const": "ConflictingIdentifier",
+            "description": "Two trusted identifiers disagreed.",
+            "type": "string"
+          },
+          {
+            "const": "HardFacetConflict",
+            "description": "A confident variant-axis disagreement.",
+            "type": "string"
+          },
+          {
+            "const": "BrandConflict",
+            "description": "Brands disagreed.",
+            "type": "string"
+          },
+          {
+            "const": "BelowThreshold",
+            "description": "Scored inside the suspend band — genuinely undecided.",
+            "type": "string"
+          },
+          {
+            "const": "SizeTripwire",
+            "description": "The cluster hit the size tripwire and was rebuilt more strictly.",
+            "type": "string"
+          }
+        ]
+      },
+      "BrandBrief": {
+        "description": "`brand_brief`.",
+        "properties": {
+          "brand": {
+            "type": "string"
+          },
+          "briefs": {
+            "items": {
+              "$ref": "#/components/schemas/Brief"
+            },
+            "type": "array"
+          },
+          "epoch": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "Present only when `briefs` is empty, naming both causes that cannot be told apart.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "brand",
+          "briefs"
+        ],
+        "type": "object"
+      },
+      "Brief": {
+        "description": "One facet a brand's peers carry in a category and it does not.",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/BriefEvidence"
+          },
+          "facet": {
+            "type": "string"
+          },
+          "peers": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "facet",
+          "peers",
+          "evidence"
+        ],
+        "type": "object"
+      },
+      "BriefEvidence": {
+        "description": "Whether a brand brief is backed by demand or by structure alone.",
+        "enum": [
+          "measured",
+          "structural"
+        ],
+        "type": "string"
+      },
+      "Browse": {
+        "description": "`browse`: the products carrying one tag.",
+        "properties": {
+          "epoch": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/Hit"
+            },
+            "type": "array"
+          },
+          "price_conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceConversion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the prices were converted, when the caller asked for the native currency."
+          },
+          "price_currency": {
+            "type": "string"
+          },
+          "tag": {
+            "description": "The tag as asked, so a caller fanning out over several can tell answers apart.",
+            "type": "string"
+          },
+          "total": {
+            "description": "Matches before price and stock checks and `limit`.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tag",
+          "hits",
+          "total",
+          "price_currency"
+        ],
+        "type": "object"
+      },
+      "Capability": {
+        "description": "The measured market capability a tool needs before it may be served.\n\nDeclared on the tool rather than kept as a list beside the dispatcher, so a tool added\nlater states what it needs where it states its parameters, and `describe` publishes it.",
+        "oneOf": [
+          {
+            "const": "search",
+            "description": "Answerable from the resolved catalog and its prices alone.",
+            "type": "string"
+          },
+          {
+            "const": "intelligence",
+            "description": "Reads the lattice, the graph or the resolution ledger. Their answers are claims about\na market's structure, and whether a market's evidence — independent merchants,\ntaxonomy coverage, source history — supports such claims is measured by its publisher\nand recorded in its descriptor. The artifacts are written either way, so their\npresence says nothing about whether they may be sold.",
+            "type": "string"
+          }
+        ]
+      },
+      "Cell": {
+        "description": "What one subject says about one facet.\n\nEmpty in all three fields means \"declares nothing\", which is a cell that gets rendered\nrather than skipped — see the module doc. The type deliberately cannot represent\n\"unknown\" as a *value*, because a matchable `unknown` is how an absent attribute starts\nshowing up in filters as though it were a measurement.",
+        "properties": {
+          "level": {
+            "description": "Position in the facet's declared order. `Ordinal` facets only, and only when\nexactly one value is declared.\n\nThis is what lets an agent say \"this one is larger\" instead of \"these differ\",\nwhich is the entire reason `Ordinal` is a separate kind. Two ordinal values from\none subject is a conflicting declaration rather than a range, so the level stays\n`None` and both values are reported: taking the larger would invent a measurement,\nand taking the first would invent one with extra steps.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "unaligned": {
+            "description": "Values declared under this key that the closed vocabulary does not contain.\n\nKept rather than dropped, because dropping them would render as silence and\nsilence is a different claim. They are **not** comparable — see `level`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "values": {
+            "description": "Declared values that are in the published vocabulary, deduplicated and held in the\nfacet's **declared order** rather than the merchant's.\n\nOrdering them canonically is what makes two multi-label declarations of the same\npair compare equal; left in merchant order, `[cotton, wool]` and `[wool, cotton]`\nwould be reported as a difference between two identical products.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "values",
+          "unaligned"
+        ],
+        "type": "object"
+      },
+      "Citation": {
+        "description": "What a finding rests on.",
+        "properties": {
+          "brands": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "coverage": {
+            "format": "double",
+            "type": "number"
+          },
+          "epoch": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "merchants": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "queries": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "skus": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tenants": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "skus",
+          "brands",
+          "merchants",
+          "queries",
+          "tenants",
+          "coverage",
+          "epoch"
+        ],
+        "type": "object"
+      },
+      "Compare": {
+        "description": "`compare`.",
+        "properties": {
+          "comparison": {
+            "$ref": "#/components/schemas/Comparison"
+          },
+          "epoch": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "not_in_this_epoch": {
+            "description": "Ids asked for that this epoch does not hold, named rather than dropped.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "comparison",
+          "not_in_this_epoch"
+        ],
+        "type": "object"
+      },
+      "Comparison": {
+        "description": "The aligned table, plus the three summaries an agent actually asked for.\n\nThe summaries are keys only. The detail lives on exactly one row apiece, so there is no\nsecond copy of a cell to drift out of agreement with the first.",
+        "properties": {
+          "differences": {
+            "description": "Facets the subjects genuinely disagree on — the question being asked, lifted out of\nthe table so an agent does not have to scan it to find the answer.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "facet_coverage": {
+            "description": "Fraction of subjects carrying a comparable value for each facet.\n\nSame shape and same discipline as\nsearch's `facet_coverage`: a\ncomparison that silently drops the products with missing attributes makes an\nattribute look decisive when it was measured on half the set.",
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "format": "double",
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "incomplete": {
+            "description": "Facets somebody answered and somebody did not. Not a difference and not an absence;\na comparison that is only partly answerable, which is its own finding.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rows": {
+            "description": "One row per published facet, whether or not anybody declared it.",
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            },
+            "type": "array"
+          },
+          "subjects": {
+            "description": "The compared products, in the order given. This is the column order of every row.",
+            "items": {
+              "$ref": "#/components/schemas/Subject"
+            },
+            "type": "array"
+          },
+          "unaligned_keys": {
+            "description": "Facet keys the subjects declared that the supplied vocabulary does not publish.\n\nNamed rather than compared. A key nobody published is a key an agent cannot filter\non, so promoting it to a column would offer a comparison that `search` cannot\nhonour — and naming it is how a caller notices it passed the universal bank without\nthe category one.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "undeclared": {
+            "description": "Facets no subject said anything about. \"Neither of these says\" is information.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "subjects",
+          "rows",
+          "differences",
+          "incomplete",
+          "undeclared",
+          "facet_coverage",
+          "unaligned_keys"
+        ],
+        "type": "object"
+      },
+      "ConfidenceBasis": {
+        "description": "Where a decision's `confidence` came from.\n\nOne variant, deliberately, and on the wire so it can grow: the number is a prior from a hand-written table, and a client that reads it as observed\nprecision is reading a claim nobody has measured. When a fit against labelled outcomes\nreplaces the table, it arrives as a second variant and a describe version, so a client\ncan tell the two apart rather than discovering that the same field changed meaning.",
+        "oneOf": [
+          {
+            "const": "prior",
+            "description": "A seeded prior pending a fit; not measured on this catalog's traffic.",
+            "type": "string"
+          }
+        ]
+      },
+      "Decision": {
+        "description": "What an agent should do before treating the top hit as settled.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/Action",
+            "description": "Act / ask / refuse — the one field an agent should branch on."
+          },
+          "ask_for": {
+            "description": "Fields that would most improve the answer.",
+            "items": {
+              "$ref": "#/components/schemas/AskFor"
+            },
+            "type": "array"
+          },
+          "confidence": {
+            "description": "Confidence in `0.0..=1.0`, when known. A prior pending a fit, not a measured\nprecision; `confidence_basis` says which.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "confidence_basis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfidenceBasis"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present exactly when `confidence` is."
+          },
+          "margin": {
+            "description": "Top minus runner-up relative margin, when at least two results exist.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "Describe": {
+        "description": "The capability catalog an agent reads instead of guessing.\n\nHand-written rather than generated. It is shaped for an agent deciding what to ask,\nnot for a codegen tool — which is why it publishes the hard/soft split and the facet\nvocabulary rather than a type signature.",
+        "properties": {
+          "filterable": {
+            "description": "Columns a range predicate may name. Closed, so a typo is a rejection rather than a\nfilter that silently matches everything.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "filters": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "hard_facets": {
+            "description": "Facets enforced as filters. Violating one makes the answer *wrong*.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "soft_facets": {
+            "description": "Facets that describe a preference. Violating one makes a result merely *worse*, so\nthey are never applied as filters — filtering on one would destroy recall for\nsomething the shopper would have traded away — and a request naming one has it\nrefused and echoed in `rejected_filters`. Nothing reranks on them yet, and this\nfield says only what they are, not that they are used.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sortable": {
+            "description": "Columns `rerank_by` may name.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tools": {
+            "description": "Every published tool, with its parameters. The same list the MCP surface renders,\nso an agent reading either one sees the same capabilities.",
+            "items": {
+              "$ref": "#/components/schemas/Tool"
+            },
+            "type": "array"
+          },
+          "unavailable": {
+            "description": "Tools this market refuses because its measured capability does not include what they\nneed. Published so an agent learns it here, once, rather than from a 503 per tool.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "filters",
+          "filterable",
+          "sortable",
+          "tools",
+          "hard_facets",
+          "soft_facets",
+          "unavailable",
+          "notes"
+        ],
+        "type": "object"
+      },
+      "Error": {
+        "properties": {
+          "code": {
+            "description": "Why the request was refused: the stable, machine-readable part.",
+            "oneOf": [
+              {
+                "const": "invalid_argument",
+                "description": "An argument has the wrong type, is out of range, or breaks the tool's own rule, such as compare with fewer than two ids.",
+                "x-retry": "never",
+                "x-status": 400
+              },
+              {
+                "const": "invalid_gtin",
+                "description": "The barcode given to lookup cannot be a GTIN: wrong length, a check digit that does not verify (usually a misread), a placeholder, or a store-internal code. Checked before billing; scan again.",
+                "x-retry": "never",
+                "x-status": 400
+              },
+              {
+                "const": "unknown_parameter",
+                "description": "The request named a parameter the tool does not accept; the message lists the ones it does.",
+                "x-retry": "never",
+                "x-status": 400
+              },
+              {
+                "const": "repeated_parameter",
+                "description": "A single-valued parameter was sent more than once. List parameters may repeat or use commas; single values may not.",
+                "x-retry": "never",
+                "x-status": 400
+              },
+              {
+                "const": "region_mismatch",
+                "description": "The region argument names a different market from the one in the path.",
+                "x-retry": "never",
+                "x-status": 400
+              },
+              {
+                "const": "unknown_category",
+                "description": "The category argument is not a leaf slug in this market's taxonomy.",
+                "x-retry": "never",
+                "x-status": 400
+              },
+              {
+                "const": "unknown_tool",
+                "description": "The path names a tool this market does not publish; the message lists the ones it does.",
+                "x-retry": "never",
+                "x-status": 404
+              },
+              {
+                "const": "not_in_epoch",
+                "description": "The SKU is not in the epoch this market is currently serving. A listing this market has never seen is not an error: why_not answers it with the verdict `Unknown`.",
+                "x-retry": "never",
+                "x-status": 404
+              },
+              {
+                "const": "capability_unavailable",
+                "description": "The market is serving, but not this tool: either its measured evidence does not yet support the capability the tool needs, or the data the tool reads has not been published for the current epoch. Not billed.",
+                "x-retry": "after_publication",
+                "x-status": 503
+              },
+              {
+                "const": "jurisdiction_not_configured",
+                "description": "The market id in the path is not one this service serves.",
+                "x-retry": "never",
+                "x-status": 404
+              },
+              {
+                "const": "jurisdiction_not_ready",
+                "description": "The market is configured but its catalog is still loading or has not passed readiness.",
+                "x-retry": "backoff",
+                "x-status": 503
+              },
+              {
+                "const": "draining",
+                "description": "The replica that answered is shutting down; a retry reaches another one.",
+                "x-retry": "backoff",
+                "x-status": 503
+              },
+              {
+                "const": "select_jurisdiction",
+                "description": "An unscoped path was used where more than one market is served; put the market in the path.",
+                "x-retry": "never",
+                "x-status": 400
+              },
+              {
+                "const": "missing_key",
+                "description": "No API key was sent in the Authorization or x-api-key header.",
+                "x-retry": "never",
+                "x-status": 401
+              },
+              {
+                "const": "invalid_key",
+                "description": "The key is not recognised, has been revoked, or belongs to a suspended account. A newly created key is also refused until it goes live.",
+                "x-retry": "never",
+                "x-status": 401
+              },
+              {
+                "const": "rate_limited",
+                "description": "The account's per-minute rate on the replica that answered is spent; wait for the retry-after header.",
+                "x-retry": "after_header",
+                "x-status": 429
+              },
+              {
+                "const": "quota_exhausted",
+                "description": "The plan's monthly quota is used up and the plan has a hard cap; retrying does not help until the month rolls over or the plan changes.",
+                "x-retry": "never",
+                "x-status": 429
+              },
+              {
+                "const": "quota_unavailable",
+                "description": "The plan has a hard cap and this replica cannot yet verify the month's usage against it, so it refuses rather than serve uncapped. Transient: wait for the retry-after header. Not billed.",
+                "x-retry": "after_header",
+                "x-status": 503
+              },
+              {
+                "const": "out_of_scope",
+                "description": "The call names a merchant this account has not verified, or the account's kind cannot read merchant-scoped data.",
+                "x-retry": "never",
+                "x-status": 403
+              },
+              {
+                "const": "app_budget_exhausted",
+                "description": "An app token's call, refused because the consumer app's daily budget across the whole service is spent. The retry-after header is the time to the next UTC day.",
+                "x-retry": "after_header",
+                "x-status": 429
+              },
+              {
+                "const": "origin_not_allowed",
+                "description": "A browser page on an origin that may not call this API sent the request. MCP clients outside a browser send no Origin and are not affected.",
+                "x-retry": "never",
+                "x-status": 403
+              },
+              {
+                "const": "timeout",
+                "description": "The replica did not finish this request inside its deadline and refused it rather than queueing it further. Retry with backoff.",
+                "x-retry": "backoff",
+                "x-status": 504
+              },
+              {
+                "const": "unavailable",
+                "description": "Storage or the search engine failed while answering on the replica that answered. Ours, not the request's: retry with backoff. Not billed.",
+                "x-retry": "backoff",
+                "x-status": 503
+              },
+              {
+                "const": "internal",
+                "description": "The query failed inside the service; it may be retried. Not billed.",
+                "x-retry": "backoff",
+                "x-status": 500
+              }
+            ]
+          },
+          "error": {
+            "description": "The same refusal as a sentence for a person. Its wording may change.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "error"
+        ],
+        "type": "object"
+      },
+      "EvidenceClass": {
+        "description": "How much a claim is grounded in, weakest first.",
+        "oneOf": [
+          {
+            "const": "structural",
+            "description": "A hole in the topology: a hypothesis, not an opportunity.",
+            "type": "string"
+          },
+          {
+            "const": "revealed",
+            "description": "Supply-side behaviour only; blind to unserved demand.",
+            "type": "string"
+          },
+          {
+            "const": "measured",
+            "description": "Observed query demand above the anonymity floor.",
+            "type": "string"
+          }
+        ]
+      },
+      "Finding": {
+        "description": "One finding, with its evidence and the observation that would overturn it.",
+        "properties": {
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "citation": {
+            "$ref": "#/components/schemas/Citation"
+          },
+          "evidence_class": {
+            "$ref": "#/components/schemas/EvidenceClass"
+          },
+          "facets": {
+            "description": "`key=value` pairs.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "falsified_by": {
+            "description": "The observation that would show this finding wrong.",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FindingKind"
+          },
+          "negative": {
+            "description": "Whether the finding is a warning (over-served, dying) rather than an opening.",
+            "type": "boolean"
+          },
+          "price_band": {
+            "description": "`low-high` in whole units of the reference currency, when the finding is banded.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "negative",
+          "facets",
+          "evidence_class",
+          "citation",
+          "falsified_by"
+        ],
+        "type": "object"
+      },
+      "FindingKind": {
+        "description": "The kind of a finding. The variant names are the wire strings.",
+        "enum": [
+          "ThinSpace",
+          "PriceGap",
+          "RegionalGap",
+          "OverServed",
+          "Emerging",
+          "Dying",
+          "WhiteSpace"
+        ],
+        "type": "string"
+      },
+      "Gaps": {
+        "description": "`gaps`.",
+        "properties": {
+          "absence_is_evidence": {
+            "description": "Whether an empty cell may be read as absent from the market. Below the coverage floor\nan empty cell cannot be told from one we failed to classify.",
+            "type": "boolean"
+          },
+          "coverage": {
+            "description": "The share of the market's SKUs placed in the taxonomy.",
+            "format": "double",
+            "type": "number"
+          },
+          "epoch": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "findings": {
+            "description": "Present even when empty: a saturated market and a corpus too thin to say are told\napart by `coverage` and `absence_is_evidence`, not by a missing list.",
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "type": "array"
+          },
+          "jurisdiction": {
+            "type": "string"
+          },
+          "native_currency": {
+            "type": "string"
+          },
+          "reference_currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "jurisdiction",
+          "native_currency",
+          "reference_currency",
+          "epoch",
+          "coverage",
+          "absence_is_evidence",
+          "findings"
+        ],
+        "type": "object"
+      },
+      "HistoryCoverage": {
+        "description": "How much of the window has a known price.",
+        "properties": {
+          "known_days": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "window_days": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window_days",
+          "known_days"
+        ],
+        "type": "object"
+      },
+      "HistoryDay": {
+        "description": "One day of an offer's price series.",
+        "properties": {
+          "day": {
+            "description": "Unix seconds at the start of the day.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "in_stock": {
+            "type": "boolean"
+          },
+          "observed_at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "price_minor": {
+            "description": "In `price_currency`, converted when observed.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "price_minor",
+          "in_stock",
+          "observed_at"
+        ],
+        "type": "object"
+      },
+      "HistoryWindow": {
+        "description": "The window a history read covers.",
+        "properties": {
+          "days": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "from": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "to": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "days"
+        ],
+        "type": "object"
+      },
+      "Hit": {
+        "description": "One result. Deliberately narrow.",
+        "properties": {
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "description": "The category leaf's slug, attached from the epoch's details or\ncommerce graph; absent where neither placed it. The phone's interest graph learns\ncategories from it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "facets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "image": {
+            "description": "The product's picture at thumbnail size, hotlinked from the merchant's or maker's\nserver. Absent where none was published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "in_stock": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "price_age_secs": {
+            "description": "Seconds since that price was verified. An agent filtering on freshness needs the\nnumber, not a promise.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price_minor": {
+            "description": "Live, from the overlay — absent when we have no verified price.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "score": {
+            "format": "float",
+            "type": "number"
+          },
+          "sku_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku_id",
+          "title",
+          "score",
+          "facets"
+        ],
+        "type": "object"
+      },
+      "Kind": {
+        "description": "How a facet's values relate to one another.",
+        "oneOf": [
+          {
+            "const": "Categorical",
+            "description": "Exactly one value, or none. Softmax with a trained abstain class.",
+            "type": "string"
+          },
+          {
+            "const": "MultiLabel",
+            "description": "Any number of values. Independent sigmoids.",
+            "type": "string"
+          },
+          {
+            "const": "Ordinal",
+            "description": "Ordered values. Cumulative logits, so `>= level` is native.",
+            "type": "string"
+          }
+        ]
+      },
+      "Lookup": {
+        "anyOf": [
+          {
+            "properties": {
+              "brand": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "confidence": {
+                "description": "A prior for an identifier match from the same hand-written table `resolve` reads,\nnot a measured precision. `confidence_basis` says so.",
+                "format": "double",
+                "type": "number"
+              },
+              "confidence_basis": {
+                "$ref": "#/components/schemas/ConfidenceBasis"
+              },
+              "decision": {
+                "$ref": "#/components/schemas/Decision"
+              },
+              "epoch": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "facets": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "gtin": {
+                "description": "The barcode as GTIN-14, which is what was matched.",
+                "type": "string"
+              },
+              "image": {
+                "description": "The product's picture at thumbnail size: the merchant's or maker's own server,\nloaded by the client directly (cartiq never copies it). Absent where the epoch\npublished none, not a claim the product has no picture.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "resolved": {
+                "description": "Always `true` in this shape.",
+                "type": "boolean"
+              },
+              "sku_id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "resolved",
+              "gtin",
+              "sku_id",
+              "title",
+              "facets",
+              "confidence",
+              "confidence_basis",
+              "decision"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "candidates": {
+                "description": "The SKUs that share the GTIN, when `refusal` is `ambiguous`; otherwise empty.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "decision": {
+                "$ref": "#/components/schemas/Decision",
+                "description": "Refuse: never a guess."
+              },
+              "epoch": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "gtin": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "refusal": {
+                "$ref": "#/components/schemas/LookupRefusal"
+              },
+              "resolved": {
+                "description": "Always `false` in this shape.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "resolved",
+              "gtin",
+              "refusal",
+              "reason",
+              "candidates",
+              "decision"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "`lookup`: the product a barcode names, in `resolve`'s shape plus the folded `gtin`."
+      },
+      "LookupRefusal": {
+        "description": "Why `lookup` did not name a product.",
+        "oneOf": [
+          {
+            "const": "not_in_catalog",
+            "description": "A valid GTIN that no SKU in this epoch carries. Coverage, not existence.",
+            "type": "string"
+          },
+          {
+            "const": "ambiguous",
+            "description": "More than one SKU carries it. A GTIN is meant to be one trade item, so this is a\nresolution defect to present, not a choice to make on the caller's behalf.",
+            "type": "string"
+          }
+        ]
+      },
+      "MarketCell": {
+        "description": "One cell of the market map: a category and facet combination, and what supplies it.",
+        "properties": {
+          "brand_concentration": {
+            "format": "float",
+            "type": "number"
+          },
+          "brands": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence_class": {
+            "$ref": "#/components/schemas/EvidenceClass"
+          },
+          "facets": {
+            "description": "`key=value` pairs.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "in_stock_ratio": {
+            "format": "float",
+            "type": "number"
+          },
+          "merchants": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "price_p10": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "price_p50": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "price_p90": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "skus": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "facets",
+          "skus",
+          "brands",
+          "merchants",
+          "price_p10",
+          "price_p50",
+          "price_p90",
+          "in_stock_ratio",
+          "brand_concentration",
+          "evidence_class"
+        ],
+        "type": "object"
+      },
+      "MarketMap": {
+        "description": "`market_map`.",
+        "properties": {
+          "absence_is_evidence": {
+            "description": "Whether an empty cell may be read as absent from the market. Below the coverage floor\nan empty cell cannot be told from one we failed to classify.",
+            "type": "boolean"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/MarketCell"
+            },
+            "type": "array"
+          },
+          "coverage": {
+            "description": "The share of the market's SKUs placed in the taxonomy.",
+            "format": "double",
+            "type": "number"
+          },
+          "epoch": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "jurisdiction": {
+            "type": "string"
+          },
+          "native_currency": {
+            "type": "string"
+          },
+          "reference_currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "jurisdiction",
+          "native_currency",
+          "reference_currency",
+          "epoch",
+          "coverage",
+          "absence_is_evidence",
+          "cells"
+        ],
+        "type": "object"
+      },
+      "Method": {
+        "description": "How a listing came to be attached to an entity.",
+        "oneOf": [
+          {
+            "const": "Gtin",
+            "description": "A trusted, corroborated strong identifier.",
+            "type": "string"
+          },
+          {
+            "const": "Mpn",
+            "description": "Brand + manufacturer part number.",
+            "type": "string"
+          },
+          {
+            "const": "ImageHash",
+            "description": "Identical manufacturer imagery.",
+            "type": "string"
+          },
+          {
+            "const": "Semantic",
+            "description": "Stage 2 content scoring.",
+            "type": "string"
+          }
+        ]
+      },
+      "OfferHistory": {
+        "description": "One offer's series.",
+        "properties": {
+          "coverage": {
+            "$ref": "#/components/schemas/HistoryCoverage"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryDay"
+            },
+            "type": "array"
+          },
+          "highest_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lowest_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "observations": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "offer": {
+            "description": "The offer id, 16 hex digits.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "offer",
+          "days",
+          "observations",
+          "coverage"
+        ],
+        "type": "object"
+      },
+      "Offers": {
+        "description": "`offers`.",
+        "properties": {
+          "cheapest": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "epoch": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/Quote"
+            },
+            "type": "array"
+          },
+          "price_conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceConversion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How those prices were converted, when the caller asked for the native currency."
+          },
+          "price_currency": {
+            "description": "The currency of every price in this response.",
+            "type": "string"
+          },
+          "sku_id": {
+            "type": "string"
+          },
+          "unquoted": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sku_id",
+          "price_currency",
+          "offers",
+          "unquoted",
+          "note"
+        ],
+        "type": "object"
+      },
+      "Param": {
+        "properties": {
+          "default": {
+            "description": "What an omitted integer means. Published, because an agent that cannot see the\ndefault cannot tell a short answer from a capped one.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ParamKind"
+          },
+          "max_length": {
+            "description": "Longest accepted string, in characters; for a list, the longest accepted item.\n\nEvery string the public surface takes is bounded, because an unbounded one is an\nunbounded amount of work bought for the price of one call: `q` feeds a fuzzy\nfallback whose cost grows with every token, and every other string is at least\nhashed, compared or echoed. Contract constants like the ones above, not measurements.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_terms": {
+            "description": "Most whitespace-separated terms a free-text string may carry.\n\nSeparate from the length because the fuzzy fallback pays per term, not per byte: a\nshort string of one-letter words costs more than a long word. JSON Schema has no\nkeyword for it, so the tool's own schema states it in the description and the\nOpenAPI document as `x-max-terms`.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "maximum": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "minimum": {
+            "description": "Inclusive bounds for an integer, or on the number of items in a list. Contract\nconstants, not performance claims: they say what a caller may ask for, so a request\npast them is refused rather than clamped into a different question.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "required",
+          "description"
+        ],
+        "type": "object"
+      },
+      "ParamKind": {
+        "description": "What a parameter accepts. Enough to generate a JSON schema and no more.",
+        "enum": [
+          "Str",
+          "Int",
+          "Bool",
+          "StrList"
+        ],
+        "type": "string"
+      },
+      "Position": {
+        "description": "`position`.",
+        "properties": {
+          "bridging": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "catalog_legitimacy": {
+            "format": "double",
+            "type": "number"
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category_centrality": {
+            "description": "Absent without a category.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "coverage": {
+            "format": "double",
+            "type": "number"
+          },
+          "epoch": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "merchant_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "price_currency": {
+            "type": "string"
+          },
+          "price_floor_90d_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sku_id": {
+            "type": "string"
+          },
+          "substitutes": {
+            "description": "Absent, not zero, when no competitive set could be determined.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sku_id",
+          "merchant_count",
+          "catalog_legitimacy",
+          "price_currency",
+          "coverage"
+        ],
+        "type": "object"
+      },
+      "PriceConversion": {
+        "description": "How the prices in an answer were moved out of the reference currency they are stored in.\n\nPresent only when the caller asked for the market's native currency. Stored prices are the\nreference amount rounded once at publish, so a converted price can sit a minor unit or so\nfrom the shop's own label; `rate` and `fx_version` say exactly what was applied.",
+        "properties": {
+          "from": {
+            "description": "The currency the prices are stored in.",
+            "type": "string"
+          },
+          "fx_as_of": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fx_version": {
+            "description": "The package's FX table version and the date its rates were taken.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rate_to_reference": {
+            "description": "Reference units per native unit, as the market package publishes it.",
+            "format": "double",
+            "type": "number"
+          },
+          "to": {
+            "description": "The currency this answer states them in (`price_currency`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "rate_to_reference",
+          "fx_version"
+        ],
+        "type": "object"
+      },
+      "PriceHistory": {
+        "description": "`price_history`.",
+        "properties": {
+          "epoch": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/OfferHistory"
+            },
+            "type": "array"
+          },
+          "offers_not_read": {
+            "description": "Offers of this SKU past the per-call read cap.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "price_conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceConversion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How those prices were converted, when the caller asked for the native currency."
+          },
+          "price_currency": {
+            "type": "string"
+          },
+          "sku_id": {
+            "type": "string"
+          },
+          "window": {
+            "$ref": "#/components/schemas/HistoryWindow"
+          }
+        },
+        "required": [
+          "sku_id",
+          "price_currency",
+          "window",
+          "offers",
+          "offers_not_read"
+        ],
+        "type": "object"
+      },
+      "Product": {
+        "description": "`product`: one SKU read by id.",
+        "properties": {
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "description": "The category leaf's slug. Absent where the SKU is unplaced or the epoch did not\npublish it — not a claim that the product has no category.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "epoch": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "facets": {
+            "description": "`key=value` pairs. A facet the catalog does not know is omitted, never `unknown`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "gtin": {
+            "description": "The GTIN-14 `lookup` matches, when the merchants' listings agreed on a trusted one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "images": {
+            "description": "Its pictures, most representative first, sized for a phone screen where the CDN\nresizes on request. Hotlinked: the client loads each from the merchant's or maker's\nserver, which sees that client's address. Empty where the epoch published none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "merchant": {
+            "description": "The host of the merchant behind the representative offer.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sku_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "description": "That merchant's page for it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sku_id",
+          "title",
+          "facets",
+          "images"
+        ],
+        "type": "object"
+      },
+      "Quote": {
+        "description": "One offer's current price.",
+        "properties": {
+          "delivered_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "in_stock": {
+            "type": "boolean"
+          },
+          "merchant": {
+            "description": "The host of the merchant this price was read from. `null` for an epoch published\nbefore publication recorded it: the offer id is a hash of the listing, so the\nmerchant cannot be recovered from it, and a guess would misattribute a price.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price_minor": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "shipping_minor": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "url": {
+            "description": "The merchant's page for this offer, absent on the same terms as `merchant`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verified_secs_ago": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "price_minor",
+          "shipping_minor",
+          "delivered_minor",
+          "in_stock",
+          "verified_secs_ago"
+        ],
+        "type": "object"
+      },
+      "RejectReason": {
+        "description": "Why the cascade declined to resolve a listing.",
+        "enum": [
+          "MissingIdentifierAndWeakTitle",
+          "TitleBelowMinSignal",
+          "CategoryUnassignable",
+          "ProhibitedCategory",
+          "StaleFeed"
+        ],
+        "type": "string"
+      },
+      "Resolve": {
+        "anyOf": [
+          {
+            "properties": {
+              "brand": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "caveat": {
+                "type": "string"
+              },
+              "confidence": {
+                "description": "A prior from a hand-written table pending a fit against labelled outcomes — not\nobserved precision, and not a raw retrieval score. `confidence_basis` says so.",
+                "format": "double",
+                "type": "number"
+              },
+              "confidence_basis": {
+                "$ref": "#/components/schemas/ConfidenceBasis",
+                "description": "Always `prior` today; a fitted confidence will arrive as a different value."
+              },
+              "decision": {
+                "$ref": "#/components/schemas/Decision",
+                "description": "What an agent should do: act / ask / refuse."
+              },
+              "epoch": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "facets": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "image": {
+                "description": "The product's picture at thumbnail size: the merchant's or maker's own server,\nloaded by the client directly (cartiq never copies it). Absent where the epoch\npublished none, not a claim the product has no picture.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "margin_over_runner_up": {
+                "description": "`1 - runner_up / winner` by score; small means a guess between neighbours.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "resolved": {
+                "description": "Always `true` in this shape.",
+                "type": "boolean"
+              },
+              "sku_id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "resolved",
+              "sku_id",
+              "title",
+              "facets",
+              "confidence",
+              "confidence_basis",
+              "decision",
+              "caveat"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "decision": {
+                "$ref": "#/components/schemas/Decision",
+                "description": "Refuse rather than invent a product that is not in the catalog."
+              },
+              "epoch": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "reason": {
+                "description": "A statement about our coverage, not that no such product exists.",
+                "type": "string"
+              },
+              "resolved": {
+                "description": "Always `false` in this shape.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "resolved",
+              "reason",
+              "decision"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "`resolve`: which known product a title names, or that none matched."
+      },
+      "Role": {
+        "description": "Whether a violation makes a result *wrong* or merely *worse*.\n\nPublished in `/describe`, so an agent knows in advance which of its constraints will\nbe enforced and which merely nudge. No other shopping API tells you that.",
+        "oneOf": [
+          {
+            "const": "Hard",
+            "description": "A pre-filter on fast fields. Violating it makes the answer wrong.",
+            "type": "string"
+          },
+          {
+            "const": "Soft",
+            "description": "A rerank weight. **Never a filter** — filtering on a preference destroys recall\nfor something the shopper would happily have traded away.",
+            "type": "string"
+          }
+        ]
+      },
+      "Row": {
+        "description": "One facet, across every subject.",
+        "properties": {
+          "cells": {
+            "description": "One per subject, in `subjects` order. Never sparse.",
+            "items": {
+              "$ref": "#/components/schemas/Cell"
+            },
+            "type": "array"
+          },
+          "differs": {
+            "description": "Whether the subjects that answered gave different answers.\n\nNeeds at least two comparable cells by construction: one product cannot differ\nfrom an absence.",
+            "type": "boolean"
+          },
+          "facet": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind",
+            "description": "Published so an agent knows whether each cell's `level` is meaningful without holding\n`/describe` in its context."
+          },
+          "missing": {
+            "description": "Subjects with no comparable value here, by `sku_id`.\n\nA subject that declared something unmappable is listed too. It is missing from the\n*comparison* even though it is not silent, and its cell still carries what it said,\nso the distinction is available without inflating the row's coverage.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role",
+            "description": "Whether a difference on this row makes one of the items *wrong* or merely a *worse\nfit*. Two rows that differ are not equally interesting, and this is which is which."
+          }
+        },
+        "required": [
+          "facet",
+          "kind",
+          "role",
+          "cells",
+          "differs",
+          "missing"
+        ],
+        "type": "object"
+      },
+      "SearchResponse": {
+        "properties": {
+          "examined": {
+            "description": "Candidates the envelope admitted before the exact price check ran. Published\nbecause it is the honest measure of how much the band prefilter is costing.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "exhaustive": {
+            "description": "Whether the candidate pool held **every** matching document.\n\nThe load-bearing field when `rerank_by` is used. Ordering applies to the pool, so\nwhen this is `true` the ordering is a true sort and may be relied on; when `false`\nit is the ordering of a sample. An agent that asked for the cheapest and received\nthe cheapest of the forty most relevant has a wrong answer wearing the shape of a\nright one, and this flag is what tells it apart.",
+            "type": "boolean"
+          },
+          "facet_coverage": {
+            "description": "Per-facet coverage over the candidate pool: what fraction of results actually\ncarry each facet. Every other shopping API silently drops products with missing\nattributes and reports nothing, so a filter can look meaningful when it is not.",
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "format": "double",
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/Hit"
+            },
+            "type": "array"
+          },
+          "price_conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceConversion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the prices were converted, when the caller asked for the market's native currency."
+          },
+          "price_currency": {
+            "description": "Currency of every price field in this response.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rejected_filters": {
+            "description": "Filters and orderings that could not be parsed, echoed back.\n\nA dropped constraint returns *more* results than were asked for and reads as a\nbroad market. Silence here would make a typo indistinguishable from a finding.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "Documents either retrieval leg surfaced.\n\nA **lower bound** when semantic retrieval is on: the lexical leg reports its true\nmatch count, the semantic leg contributes a bounded window, and the union of the two\nis not knowable without scanning. It is never smaller than the number of hits\nreturned, which is the property that matters — a response claiming zero matches\nabove a non-empty result set tells an agent the market is empty when it just\nwatched us find things in it.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hits",
+          "total",
+          "examined",
+          "facet_coverage",
+          "exhaustive",
+          "rejected_filters"
+        ],
+        "type": "object"
+      },
+      "Subject": {
+        "description": "One column of the table — which product this cell belongs to.\n\nCarried separately rather than repeated on every cell: the column order *is* the order\nthe caller passed its SKUs in, and an agent that has to re-derive which cell belongs to\nwhich product from a repeated id has been handed a join rather than a table.",
+        "properties": {
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "image": {
+            "description": "Its picture at thumbnail size; absent where none was published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sku_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku_id",
+          "title"
+        ],
+        "type": "object"
+      },
+      "Tool": {
+        "properties": {
+          "capability": {
+            "$ref": "#/components/schemas/Capability"
+          },
+          "description": {
+            "type": "string"
+          },
+          "input_schema": {
+            "description": "JSON Schema of the tool's arguments",
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          },
+          "params": {
+            "items": {
+              "$ref": "#/components/schemas/Param"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "params",
+          "capability",
+          "input_schema"
+        ],
+        "type": "object"
+      },
+      "Trend": {
+        "anyOf": [
+          {
+            "properties": {
+              "compared_cells": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "current_epoch": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "emerging_readable": {
+                "description": "Cells where `Emerging` could be read at all (it needs measured demand).",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "findings": {
+                "items": {
+                  "$ref": "#/components/schemas/Finding"
+                },
+                "type": "array"
+              },
+              "previous_epoch": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "total_findings": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "truncated": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "compared_cells",
+              "previous_epoch",
+              "current_epoch",
+              "emerging_readable",
+              "total_findings",
+              "truncated",
+              "findings"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "findings": {
+                "description": "Always `null` in this shape: not an empty list, because nothing was compared.",
+                "items": {
+                  "$ref": "#/components/schemas/Finding"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "insufficient_history": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "insufficient_history"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "`trend`: movement between the two most recent published epochs, or why it could not look."
+      },
+      "Whitespace": {
+        "anyOf": [
+          {
+            "properties": {
+              "cells_in_scope": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "findings": {
+                "items": {
+                  "$ref": "#/components/schemas/Finding"
+                },
+                "type": "array"
+              },
+              "measured_cells": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "total_findings": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "truncated": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "measured_cells",
+              "cells_in_scope",
+              "total_findings",
+              "truncated",
+              "findings"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "blind": {
+                "type": "string"
+              },
+              "findings": {
+                "description": "Always `null` in this shape: \"cannot see\" is not \"found nothing\".",
+                "items": {
+                  "$ref": "#/components/schemas/Finding"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "blind"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "`whitespace`: demand nobody supplies, or why it cannot be seen."
+      },
+      "WhyNot": {
+        "description": "The `why_not` answer.",
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/Decision",
+            "description": "What an agent (or merchant tool) should do with this verdict."
+          },
+          "epoch": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "listing_id": {
+            "description": "Derived from `merchant` and `url`, never accepted, so it can only name that listing.",
+            "type": "string"
+          },
+          "merchant": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/WhyNot2"
+          }
+        },
+        "required": [
+          "merchant",
+          "url",
+          "listing_id",
+          "verdict",
+          "decision",
+          "note"
+        ],
+        "type": "object"
+      },
+      "WhyNot2": {
+        "description": "The answer to \"what happened to my SKU\".\n\n`Serialize` because this is a published tool response, not a diagnostic. The merchant\nappeal path is only a path if the merchant can read the answer.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "Resolved": {
+                "properties": {
+                  "confidence_milli": {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "epoch": {
+                    "format": "uint64",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "method": {
+                    "$ref": "#/components/schemas/Method"
+                  },
+                  "sku": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "sku",
+                  "method",
+                  "confidence_milli",
+                  "epoch"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "Resolved"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "Ambiguous": {
+                "properties": {
+                  "blocker": {
+                    "$ref": "#/components/schemas/Blocker"
+                  },
+                  "candidates": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "fix_hint": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "candidates",
+                  "blocker",
+                  "fix_hint"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "Ambiguous"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "Rejected": {
+                "properties": {
+                  "fix_hint": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "$ref": "#/components/schemas/RejectReason"
+                  }
+                },
+                "required": [
+                  "reason",
+                  "fix_hint"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "Rejected"
+            ],
+            "type": "object"
+          },
+          {
+            "const": "Unknown",
+            "description": "Never seen. Usually a feed that did not submit, which is itself the useful answer.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "securitySchemes": {
+      "api_key": {
+        "description": "The same key, for clients that cannot set Authorization.",
+        "in": "header",
+        "name": "x-api-key",
+        "type": "apiKey"
+      },
+      "bearer": {
+        "description": "An API key as a bearer token.",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Grounded market reasoning over resolved commerce catalogs, one market per `/markets/{jurisdiction}` prefix.\n\n**Keys.** `Authorization: Bearer <key>` or `x-api-key: <key>`. `/markets/{jurisdiction}/describe`, `readyz` and this document need none.\n\n**Errors.** Every refusal is `{\"code\", \"error\"}`. `code` is the contract — a closed set, each with the status it is sent with, when it happens (`description`) and what to do next (`x-retry`: `never`, `after_header`, `backoff`, `after_publication`). `error` is a sentence for a person and its wording may change.\n\n**Prices.** Each operation's `x-price` names the metered dimension and its units; `free` operations are not billed. A refusal is never billed.\n\n**Rate limits** are enforced per serving replica, so `x-ratelimit-limit` is one replica's window, not the whole service's. Do not rely on the service admitting more.\n\n**Absence is typed.** An empty list, a `null` and a named refusal mean different things here, and each response schema says which applies.\n\n**Bounds.** Every string and list argument is bounded, and each bound is in the parameter's schema (`maxLength`, `maxItems`, and `x-max-terms` for free text); a request past one is refused 400 `invalid_argument` before anything is billed.\n\n**Request ids.** Every response carries `x-request-id`: the caller's own when it sent a sane one (1-64 characters of letters, digits, `-`, `_`, `.`), otherwise a fresh one. Quote it when reporting a problem.",
+    "title": "cartiq",
+    "version": "describe-7"
+  },
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "openapi": "3.1.0",
+  "paths": {
+    "/describe": {
+      "get": {
+        "description": "Single-market deployments only. With more than one market configured this answers 400 `select_jurisdiction`; use the `/markets/{jurisdiction}` form, which is the same operation.",
+        "operationId": "unscoped_describe",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "As the market form."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "`describe` without naming the market.",
+        "tags": [
+          "unscoped"
+        ]
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "healthz",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {}
+            },
+            "description": "The process is up."
+          }
+        },
+        "security": [],
+        "summary": "The process is up.",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/markets/{jurisdiction}/describe": {
+      "get": {
+        "description": "The query grammar: which facets are HARD (enforced, so a violation makes the answer wrong) versus SOFT (preferences, which are never applied as filters), which columns can be filtered and ordered, and which tools exist. Call this before guessing at filters — it is the difference between a constraint that binds and one that is refused. Free on every route.",
+        "operationId": "market_describe",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Describe"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "security": [],
+        "summary": "The query grammar: which facets are HARD (enforced, so a violation makes the answer wrong) versus SOFT (preferences, which are never applied as filters), which columns can be filtered and ordered, and which tools exist",
+        "tags": [
+          "search"
+        ],
+        "x-price": "free"
+      }
+    },
+    "/markets/{jurisdiction}/mcp": {
+      "post": {
+        "description": "JSON-RPC 2.0 per the Model Context Protocol, revisions 2025-06-18 and 2025-03-26: `initialize`, `ping`, `tools/list` and `tools/call`, one message or a batch of at most 16 per POST (a longer batch is refused whole, 400, JSON-RPC -32600), answered as `application/json`. No session and no server stream, so GET and DELETE answer 405. Every method needs a key and spends one token of the key's per-minute rate; only `tools/call` is billed, exactly as the tool's own route. A free method refused for rate is a JSON-RPC error -32000 whose `data` is the API's `{code, error}` body. A tool the API refuses is a result with `isError` whose text is that body. A browser request from an origin not allowed to call the API is refused 403 `origin_not_allowed`.",
+        "operationId": "market_mcp",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "A JSON-RPC request or notification, or an array of them.",
+                "oneOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "items": {
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The JSON-RPC answer, or an array of them for a batch."
+          },
+          "202": {
+            "description": "Only notifications or responses were sent; nothing to answer."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "The same tools over MCP (Streamable HTTP, stateless).",
+        "tags": [
+          "search"
+        ],
+        "x-price": "each `tools/call` is priced as the tool it calls"
+      }
+    },
+    "/markets/{jurisdiction}/readyz": {
+      "get": {
+        "operationId": "market_readyz",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Serving."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not serving; the body says which part is missing."
+          }
+        },
+        "security": [],
+        "summary": "Whether this market is serving, and what it has published.",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/markets/{jurisdiction}/search": {
+      "get": {
+        "description": "Search the resolved catalog. Returns metadata-only hits: no descriptions and no page content, because an agent cannot skim. Price is joined at query time from the market's published price baseline, so an item with no verified price is excluded from a price filter rather than admitted. Every response reports facet_coverage — what fraction of results actually carried each facet — so a filter can be trusted rather than assumed.",
+        "operationId": "market_search",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "free text over the canonical descriptor (at most 48 terms)",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "type": "string"
+            },
+            "x-max-terms": 48
+          },
+          {
+            "description": "optional; must equal the market this endpoint serves",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "exact price ceiling in minor units of the response's price_currency: the market's reference currency, or its native one when `currency` names it",
+            "in": "query",
+            "name": "max_price_minor",
+            "required": false,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "only offers observed in stock",
+            "in": "query",
+            "name": "in_stock",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "refuse prices not verified this recently",
+            "in": "query",
+            "name": "max_price_age_secs",
+            "required": false,
+            "schema": {
+              "maximum": 4294967295,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "key=value over hard facets only. A soft facet, an unknown key or a value outside the facet's vocabulary is rejected and echoed in rejected_filters rather than applied",
+            "explode": true,
+            "in": "query",
+            "name": "facets",
+            "required": false,
+            "schema": {
+              "items": {
+                "maxLength": 128,
+                "type": "string"
+              },
+              "maxItems": 32,
+              "minItems": 1,
+              "type": "array"
+            },
+            "style": "form"
+          },
+          {
+            "description": "`field OP value` over baked columns (>=, <=, >, <, =). An unknown field is rejected and echoed in rejected_filters, never silently ignored",
+            "explode": true,
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "items": {
+                "maxLength": 128,
+                "type": "string"
+              },
+              "maxItems": 16,
+              "minItems": 1,
+              "type": "array"
+            },
+            "style": "form"
+          },
+          {
+            "description": "reorder the candidate pool by a column; `-field` descends. NOT a global sort — `exhaustive` on the response is true only when the pool held every match and the ordering can be relied on",
+            "in": "query",
+            "name": "rerank_by",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "maximum hits",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "optional; the market's reference currency (the default) or its native currency (e.g. SGD in sg). With the native one, every *_minor price in and out is converted at the market's published FX rate and `price_conversion` says which; anything else is refused",
+            "in": "query",
+            "name": "currency",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "Search the resolved catalog",
+        "tags": [
+          "search"
+        ],
+        "x-price": {
+          "dimension": "catalog_read",
+          "units": 1
+        }
+      }
+    },
+    "/markets/{jurisdiction}/v1/alternatives": {
+      "get": {
+        "description": "Products that compete with this one: the other members of its substitute cluster, each with its title, brand, verified price where one is published, merchant count and catalog legitimacy. Collapses the 'what else competes with this' step of a shopping or positioning session. Returns nothing rather than guessing when the competitive set could not be determined, because a fabricated substitute is worse than none.",
+        "operationId": "alternatives",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "the resolved SKU id",
+            "in": "query",
+            "name": "sku_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "maximum rows",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "optional; the market's reference currency (the default) or its native currency (e.g. SGD in sg). With the native one, every *_minor price in and out is converted at the market's published FX rate and `price_conversion` says which; anything else is refused",
+            "in": "query",
+            "name": "currency",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alternatives"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "Products that compete with this one: the other members of its substitute cluster, each with its title, brand, verified price where one is published, merchant count and catalog legitimacy",
+        "tags": [
+          "intelligence"
+        ],
+        "x-price": {
+          "dimension": "graph_traversal",
+          "units": 5
+        },
+        "x-requires": "commerce_graph",
+        "x-requires-description": "answers 503 `capability_unavailable` until this market publishes its commerce graph"
+      }
+    },
+    "/markets/{jurisdiction}/v1/assortment_gap": {
+      "get": {
+        "description": "What merchants with genuinely deep overlapping catalogs carry and you do not, demand-weighted. Collapses the competitive-assortment audit a category manager would otherwise do by hand across a dozen competitor sites.",
+        "operationId": "assortment_gap",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "merchant host, e.g. `example.com`",
+            "in": "query",
+            "name": "merchant",
+            "required": true,
+            "schema": {
+              "maxLength": 253,
+              "type": "string"
+            }
+          },
+          {
+            "description": "how deep a merchant's overlap must be to count as core",
+            "in": "query",
+            "name": "min_core",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "maximum rows",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssortmentGap"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "What merchants with genuinely deep overlapping catalogs carry and you do not, demand-weighted",
+        "tags": [
+          "intelligence"
+        ],
+        "x-price": {
+          "dimension": "graph_traversal",
+          "units": 5
+        },
+        "x-requires": "commerce_graph",
+        "x-requires-description": "answers 503 `capability_unavailable` until this market publishes its commerce graph"
+      }
+    },
+    "/markets/{jurisdiction}/v1/brand_brief": {
+      "get": {
+        "description": "What a brand could make: in each category, the facet values every peer brand covering the same ground carries and this brand does not — link prediction on the brand-facet graph. Each brief is `structural` (a hole in the supply, a hypothesis) unless observed demand for that category and facet clears the anonymity floor, when it is `measured`.",
+        "operationId": "brand_brief",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "the brand as the catalog names it; case is ignored",
+            "in": "query",
+            "name": "brand",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "maximum rows",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandBrief"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "What a brand could make: in each category, the facet values every peer brand covering the same ground carries and this brand does not — link prediction on the brand-facet graph",
+        "tags": [
+          "intelligence"
+        ],
+        "x-price": {
+          "dimension": "graph_traversal",
+          "units": 5
+        },
+        "x-requires": "brand_briefs",
+        "x-requires-description": "answers 503 `capability_unavailable` until this market publishes its set of brand briefs"
+      }
+    },
+    "/markets/{jurisdiction}/v1/browse": {
+      "get": {
+        "description": "Products carrying one tag (a category, a hard facet or a brand), with no query text: the candidates a feed is built from. Ordered by catalog legitimacy, a measure of how established a product is across merchants, then by id, never by anything a merchant pays for. Hits are in search's shape (verified price, stock, picture). Takes one tag per call on purpose: a phone that personalises on the device asks for its interests one at a time, so no single request carries a person's set of them. Not counted toward demand, because a feed refreshing is not a person asking.",
+        "operationId": "browse",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "one interest: `category:<slug>`, `facet:<key>=<value>` or `brand:<name>`, as the catalog names it (search hits carry the same facets and brands)",
+            "in": "query",
+            "name": "tag",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "only offers observed in stock",
+            "in": "query",
+            "name": "in_stock",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "exact price ceiling in minor units of the response's price_currency",
+            "in": "query",
+            "name": "max_price_minor",
+            "required": false,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "maximum hits",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "optional; the market's reference currency (the default) or its native currency (e.g. SGD in sg). With the native one, every *_minor price in and out is converted at the market's published FX rate and `price_conversion` says which; anything else is refused",
+            "in": "query",
+            "name": "currency",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Browse"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "Products carrying one tag (a category, a hard facet or a brand), with no query text: the candidates a feed is built from",
+        "tags": [
+          "search"
+        ],
+        "x-price": {
+          "dimension": "catalog_read",
+          "units": 1
+        }
+      }
+    },
+    "/markets/{jurisdiction}/v1/compare": {
+      "get": {
+        "description": "Align several products on the controlled facet vocabulary and say where they actually differ. Collapses the five-tabs-with-mismatched-attribute-names session — the alignment is the value, not the retrieval. A facet nobody declared still gets a row, because \"neither of these says\" is information; a facet only some declared is reported as incomplete rather than as a difference, because one answer beside silence is ignorance rather than disagreement.",
+        "operationId": "compare",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "two or more resolved SKU ids to compare; a repeated id is compared once",
+            "explode": true,
+            "in": "query",
+            "name": "sku_ids",
+            "required": true,
+            "schema": {
+              "items": {
+                "maxLength": 128,
+                "type": "string"
+              },
+              "maxItems": 50,
+              "minItems": 2,
+              "type": "array"
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Compare"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "Align several products on the controlled facet vocabulary and say where they actually differ",
+        "tags": [
+          "search"
+        ],
+        "x-price": {
+          "dimension": "graph_traversal",
+          "units": 5
+        }
+      }
+    },
+    "/markets/{jurisdiction}/v1/describe": {
+      "get": {
+        "description": "The query grammar: which facets are HARD (enforced, so a violation makes the answer wrong) versus SOFT (preferences, which are never applied as filters), which columns can be filtered and ordered, and which tools exist. Call this before guessing at filters — it is the difference between a constraint that binds and one that is refused. Free on every route.",
+        "operationId": "describe",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Describe"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "The query grammar: which facets are HARD (enforced, so a violation makes the answer wrong) versus SOFT (preferences, which are never applied as filters), which columns can be filtered and ordered, and which tools exist",
+        "tags": [
+          "search"
+        ],
+        "x-price": "free"
+      }
+    },
+    "/markets/{jurisdiction}/v1/gaps": {
+      "get": {
+        "description": "Ranked market gaps — thin space, price gaps, over-served cells, white space — each with its evidence class, the counts behind it, and the observation that would overturn it. Ranking is class-first: a structural hypothesis can never outrank a measured finding however large the hole. Returns nothing rather than guessing when category coverage is too thin for absence to mean anything.",
+        "operationId": "gaps",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "category leaf slug; omit for every category in this market. An unknown slug is refused",
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "optional; must equal the market this endpoint serves",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "maximum rows",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Gaps"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "Ranked market gaps — thin space, price gaps, over-served cells, white space — each with its evidence class, the counts behind it, and the observation that would overturn it",
+        "tags": [
+          "intelligence"
+        ],
+        "x-price": {
+          "dimension": "graph_traversal",
+          "units": 5
+        },
+        "x-requires": "market_lattice",
+        "x-requires-description": "answers 503 `capability_unavailable` until this market publishes its market lattice"
+      }
+    },
+    "/markets/{jurisdiction}/v1/lookup": {
+      "get": {
+        "description": "Scan a barcode, get back the product: the canonical SKU whose GTIN is exactly this one, in the resolve answer's shape with decision act. Collapses the type-the-title and guess step a shopping agent does with a box in front of it. A misread barcode is refused as invalid_gtin by its check digit before anything is billed; a valid one this catalog does not carry answers not_in_catalog, which is a statement about our coverage, not that the product does not exist.",
+        "operationId": "lookup",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "a barcode as scanned or typed: EAN-13, UPC-A, UPC-E, GTIN-14 or ISBN-10. It is folded to GTIN-14 and its check digit verified before anything is searched",
+            "in": "query",
+            "name": "gtin",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lookup"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "Scan a barcode, get back the product: the canonical SKU whose GTIN is exactly this one, in the resolve answer's shape with decision act",
+        "tags": [
+          "search"
+        ],
+        "x-price": {
+          "dimension": "catalog_read",
+          "units": 1
+        },
+        "x-requires": "gtin_index",
+        "x-requires-description": "answers 503 `capability_unavailable` until this market publishes its catalog with GTINs"
+      }
+    },
+    "/markets/{jurisdiction}/v1/market_map": {
+      "get": {
+        "description": "The supply side of a market, cell by cell: distinct SKUs, brands and merchants, the price distribution, and brand concentration. Collapses the whole 'how crowded is this category, and at what prices' research session. Every response carries the category coverage the map was built from, because a supply count without its denominator is not a measurement.",
+        "operationId": "market_map",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "category leaf slug; omit for every category in this market. An unknown slug is refused",
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "optional; must equal the market this endpoint serves",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "maximum rows",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketMap"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "The supply side of a market, cell by cell: distinct SKUs, brands and merchants, the price distribution, and brand concentration",
+        "tags": [
+          "intelligence"
+        ],
+        "x-price": {
+          "dimension": "graph_traversal",
+          "units": 5
+        },
+        "x-requires": "market_lattice",
+        "x-requires-description": "answers 503 `capability_unavailable` until this market publishes its market lattice"
+      }
+    },
+    "/markets/{jurisdiction}/v1/offers": {
+      "get": {
+        "description": "Offers for one SKU from this market's published price baseline: item price, shipping, delivered cost, stock, when each was last verified and, where the epoch recorded them, the merchant and page it was read from. Read from the epoch's baseline, never fetched at call time, so `verified_secs_ago` is the freshness to trust. Collapses the price-check step of a comparison session. Each epoch currently publishes one representative offer per SKU, and the response says so rather than presenting it as every merchant. An offer with no verified price is excluded rather than admitted, so it can never win a cheapest comparison; `cheapest` ranks on item price to agree with the price filter.",
+        "operationId": "offers",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "the resolved SKU id",
+            "in": "query",
+            "name": "sku_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "optional; the market's reference currency (the default) or its native currency (e.g. SGD in sg). With the native one, every *_minor price in and out is converted at the market's published FX rate and `price_conversion` says which; anything else is refused",
+            "in": "query",
+            "name": "currency",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Offers"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "Offers for one SKU from this market's published price baseline: item price, shipping, delivered cost, stock, when each was last verified and, where the epoch recorded them, the merchant and page it was read from",
+        "tags": [
+          "search"
+        ],
+        "x-price": {
+          "dimension": "catalog_read",
+          "units": 1
+        },
+        "x-requires": "price_overlay",
+        "x-requires-description": "answers 503 `capability_unavailable` until this market publishes its price overlay"
+      }
+    },
+    "/markets/{jurisdiction}/v1/position": {
+      "get": {
+        "description": "Where one SKU sits in its market: how many merchants carry it, how legitimate its catalog presence is, how central it is to its category, how crowded its competitive set is, and its 90-day price floor. Collapses the positioning analysis a brand would otherwise assemble from a dozen competitor pages, and every response carries the coverage it was measured at.",
+        "operationId": "position",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "the resolved SKU id",
+            "in": "query",
+            "name": "sku_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Position"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "Where one SKU sits in its market: how many merchants carry it, how legitimate its catalog presence is, how central it is to its category, how crowded its competitive set is, and its 90-day price floor",
+        "tags": [
+          "intelligence"
+        ],
+        "x-price": {
+          "dimension": "graph_traversal",
+          "units": 5
+        },
+        "x-requires": "commerce_graph",
+        "x-requires-description": "answers 503 `capability_unavailable` until this market publishes its commerce graph"
+      }
+    },
+    "/markets/{jurisdiction}/v1/price_history": {
+      "get": {
+        "description": "A SKU's dated prices over the last `days` days, per offer, from this market's observation lake: one close per day in the reference currency, stock, and when the reading behind each day was taken. Days before the first reading are absent, not zero, and `coverage` says how many days are known. A market whose sweeps have never been replayed refuses rather than answering with empty histories.",
+        "operationId": "price_history",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "the resolved SKU id",
+            "in": "query",
+            "name": "sku_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "trailing days of history, including today",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 90,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "optional; the market's reference currency (the default) or its native currency (e.g. SGD in sg). With the native one, every *_minor price in and out is converted at the market's published FX rate and `price_conversion` says which; anything else is refused",
+            "in": "query",
+            "name": "currency",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceHistory"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "A SKU's dated prices over the last `days` days, per offer, from this market's observation lake: one close per day in the reference currency, stock, and when the reading behind each day was taken",
+        "tags": [
+          "search"
+        ],
+        "x-price": {
+          "dimension": "history_read",
+          "units": 3
+        },
+        "x-requires": "price_history",
+        "x-requires-description": "answers 503 `capability_unavailable` until this market publishes its price history"
+      }
+    },
+    "/markets/{jurisdiction}/v1/product": {
+      "get": {
+        "description": "One product read by its SKU id: title, brand, category, facets, GTIN, and the merchant and page of its representative offer. Collapses the open-the-product-page step after a search, resolve or lookup has named a SKU, without searching again and risking relevance substituting a neighbour. An id not in this epoch is refused as not_in_epoch; a field this epoch did not publish is null, not guessed.",
+        "operationId": "product",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "the resolved SKU id",
+            "in": "query",
+            "name": "sku_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "One product read by its SKU id: title, brand, category, facets, GTIN, and the merchant and page of its representative offer",
+        "tags": [
+          "search"
+        ],
+        "x-price": {
+          "dimension": "catalog_read",
+          "units": 1
+        }
+      }
+    },
+    "/markets/{jurisdiction}/v1/resolve": {
+      "get": {
+        "description": "Paste a messy merchant title or a product name and get back what the thing actually is: the canonical SKU, its brand, and how far ahead of the runner-up the match was. Collapses the 'is this the same product as that' comparison an agent would otherwise do by eyeballing two titles — which is exactly the comparison that fails, because a variant sibling and the same product reworded look identical in text.",
+        "operationId": "resolve",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "a messy merchant title or a pasted product name (at most 48 terms)",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "type": "string"
+            },
+            "x-max-terms": 48
+          },
+          {
+            "description": "optional; must equal the market this endpoint serves",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resolve"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "Paste a messy merchant title or a product name and get back what the thing actually is: the canonical SKU, its brand, and how far ahead of the runner-up the match was",
+        "tags": [
+          "search"
+        ],
+        "x-price": {
+          "dimension": "catalog_read",
+          "units": 1
+        }
+      }
+    },
+    "/markets/{jurisdiction}/v1/search": {
+      "get": {
+        "description": "Search the resolved catalog. Returns metadata-only hits: no descriptions and no page content, because an agent cannot skim. Price is joined at query time from the market's published price baseline, so an item with no verified price is excluded from a price filter rather than admitted. Every response reports facet_coverage — what fraction of results actually carried each facet — so a filter can be trusted rather than assumed.",
+        "operationId": "search",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "free text over the canonical descriptor (at most 48 terms)",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "type": "string"
+            },
+            "x-max-terms": 48
+          },
+          {
+            "description": "optional; must equal the market this endpoint serves",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "exact price ceiling in minor units of the response's price_currency: the market's reference currency, or its native one when `currency` names it",
+            "in": "query",
+            "name": "max_price_minor",
+            "required": false,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "only offers observed in stock",
+            "in": "query",
+            "name": "in_stock",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "refuse prices not verified this recently",
+            "in": "query",
+            "name": "max_price_age_secs",
+            "required": false,
+            "schema": {
+              "maximum": 4294967295,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "key=value over hard facets only. A soft facet, an unknown key or a value outside the facet's vocabulary is rejected and echoed in rejected_filters rather than applied",
+            "explode": true,
+            "in": "query",
+            "name": "facets",
+            "required": false,
+            "schema": {
+              "items": {
+                "maxLength": 128,
+                "type": "string"
+              },
+              "maxItems": 32,
+              "minItems": 1,
+              "type": "array"
+            },
+            "style": "form"
+          },
+          {
+            "description": "`field OP value` over baked columns (>=, <=, >, <, =). An unknown field is rejected and echoed in rejected_filters, never silently ignored",
+            "explode": true,
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "items": {
+                "maxLength": 128,
+                "type": "string"
+              },
+              "maxItems": 16,
+              "minItems": 1,
+              "type": "array"
+            },
+            "style": "form"
+          },
+          {
+            "description": "reorder the candidate pool by a column; `-field` descends. NOT a global sort — `exhaustive` on the response is true only when the pool held every match and the ordering can be relied on",
+            "in": "query",
+            "name": "rerank_by",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "maximum hits",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "optional; the market's reference currency (the default) or its native currency (e.g. SGD in sg). With the native one, every *_minor price in and out is converted at the market's published FX rate and `price_conversion` says which; anything else is refused",
+            "in": "query",
+            "name": "currency",
+            "required": false,
+            "schema": {
+              "maxLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "Search the resolved catalog",
+        "tags": [
+          "search"
+        ],
+        "x-price": {
+          "dimension": "catalog_read",
+          "units": 1
+        }
+      }
+    },
+    "/markets/{jurisdiction}/v1/trend": {
+      "get": {
+        "description": "How supply and demand moved between published epochs — emerging markets where demand is rising and supply has not followed, and dying ones where both are retreating. Says **insufficient history** distinctly from **nothing moved**, because one epoch and a flat market are completely different answers and an agent that cannot tell them apart will report the wrong one.",
+        "operationId": "trend",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "category leaf slug; omit for every category in this market. An unknown slug is refused",
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "optional; must equal the market this endpoint serves",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "maximum rows",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trend"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "How supply and demand moved between published epochs — emerging markets where demand is rising and supply has not followed, and dying ones where both are retreating",
+        "tags": [
+          "intelligence"
+        ],
+        "x-price": {
+          "dimension": "graph_traversal",
+          "units": 5
+        },
+        "x-requires": "market_lattice",
+        "x-requires-description": "answers 503 `capability_unavailable` until this market publishes its market lattice"
+      }
+    },
+    "/markets/{jurisdiction}/v1/whitespace": {
+      "get": {
+        "description": "Markets people ask for and nobody serves. Requires observed query demand by construction — revealed preference is structurally blind to demand for something nobody sells, so this is the one finding supply-side data can never produce. When it cannot see, it says which blindness: no demand observed, demand below the anonymity floor, or coverage too thin for absence to mean anything.",
+        "operationId": "whitespace",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "category leaf slug; omit for every category in this market. An unknown slug is refused",
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "optional; must equal the market this endpoint serves",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "maximum rows",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Whitespace"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "Markets people ask for and nobody serves",
+        "tags": [
+          "intelligence"
+        ],
+        "x-price": {
+          "dimension": "graph_traversal",
+          "units": 5
+        },
+        "x-requires": "market_lattice",
+        "x-requires-description": "answers 503 `capability_unavailable` until this market publishes its market lattice"
+      }
+    },
+    "/markets/{jurisdiction}/v1/why_not": {
+      "get": {
+        "description": "Why a listing did or did not resolve to a canonical SKU, with a concrete fix. This is the merchant appeal path: it names a change that can be made and verified, rather than saying data quality is low. Credible precisely because we never sell placement — improving a feed buys accuracy, not position.",
+        "operationId": "why_not",
+        "parameters": [
+          {
+            "description": "The market, as its package id (`sg`, `jp`, `us`, ...).",
+            "in": "path",
+            "name": "jurisdiction",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "your merchant domain, exactly as verified with us",
+            "in": "query",
+            "name": "merchant",
+            "required": true,
+            "schema": {
+              "maxLength": 253,
+              "type": "string"
+            }
+          },
+          {
+            "description": "the product page URL as your storefront publishes it; for a product with variants, the variant's URL",
+            "in": "query",
+            "name": "url",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhyNot"
+                }
+              }
+            },
+            "description": "Answered.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "Why a listing did or did not resolve to a canonical SKU, with a concrete fix",
+        "tags": [
+          "intelligence"
+        ],
+        "x-price": {
+          "dimension": "graph_traversal",
+          "units": 5
+        },
+        "x-requires": "resolution_ledger",
+        "x-requires-description": "answers 503 `capability_unavailable` until this market publishes its resolution ledger"
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "operationId": "openapi",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "This document."
+          }
+        },
+        "security": [],
+        "summary": "This document.",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "readyz",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Whether any configured market is serving."
+          }
+        },
+        "security": [],
+        "summary": "Whether any configured market is serving.",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/search": {
+      "get": {
+        "description": "Single-market deployments only. With more than one market configured this answers 400 `select_jurisdiction`; use the `/markets/{jurisdiction}` form, which is the same operation.",
+        "operationId": "unscoped_search",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "As the market form."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "`search` without naming the market.",
+        "tags": [
+          "unscoped"
+        ]
+      }
+    },
+    "/v1/{tool}": {
+      "get": {
+        "description": "Single-market deployments only. With more than one market configured this answers 400 `select_jurisdiction`; use the `/markets/{jurisdiction}` form, which is the same operation.",
+        "operationId": "unscoped_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool",
+            "required": true,
+            "schema": {
+              "enum": [
+                "search",
+                "describe",
+                "market_map",
+                "gaps",
+                "resolve",
+                "lookup",
+                "browse",
+                "product",
+                "position",
+                "alternatives",
+                "compare",
+                "why_not",
+                "trend",
+                "whitespace",
+                "offers",
+                "price_history",
+                "brand_brief",
+                "assortment_gap"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "As the market form of the same tool."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "summary": "Any tool, without naming the market.",
+        "tags": [
+          "unscoped"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    },
+    {
+      "api_key": []
+    }
+  ],
+  "servers": [
+    {
+      "description": "production",
+      "url": "https://serve.cartiq.net"
+    }
+  ],
+  "tags": [
+    {
+      "description": "Catalog tools: every market that serves search.",
+      "name": "search"
+    },
+    {
+      "description": "Market intelligence: refused with 503 `capability_unavailable`, and not billed, in a market whose measured evidence does not support it.",
+      "name": "intelligence"
+    },
+    {
+      "description": "Health, readiness and this document.",
+      "name": "operations"
+    },
+    {
+      "description": "Forms that do not name a market.",
+      "name": "unscoped"
+    }
+  ]
+}

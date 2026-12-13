@@ -1,0 +1,26 @@
+[package]
+name = "cartiq-cli"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/cartiq-ai/cli"
+homepage = "https://www.cartiq.net"
+description = "Command-line client for the CartIQ commerce API: search, resolve, offers, price history and market intelligence."
+keywords = ["cli", "commerce", "api", "cartiq", "prices"]
+categories = ["command-line-utilities"]
+include = ["src/**", "spec/openapi.json", "tests/**", "README.md", "LICENSE"]
+
+[[bin]]
+name = "cartiq"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.6", features = ["derive", "env", "wrap_help"] }
+reqwest = { version = "0.12.28", default-features = false, features = ["rustls-tls", "blocking"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+
+[profile.release]
+lto = "thin"
+strip = true
