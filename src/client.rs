@@ -88,7 +88,9 @@ pub fn check_base(url: &str) -> Result<String, String> {
             Some(v6) => v6.split(']').next().unwrap_or(""),
             None => host.rsplit_once(':').map_or(host, |(h, _)| h),
         };
-        if matches!(host, "localhost" | "::1") || host.starts_with("127.") {
+        let loopback = host.eq_ignore_ascii_case("localhost")
+            || host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback());
+        if loopback && !rest.split(['/', '?', '#']).next().unwrap_or("").contains('@') {
             return Ok(base);
         }
     }
@@ -120,6 +122,12 @@ mod tests {
         assert!(check_base("http://[::1]:8080").is_ok());
         assert!(check_base("http://example.com").is_err());
         assert!(check_base("http://localhost.example.com").is_err());
+        assert!(check_base("http://127.0.0.1.example.com").is_err());
+        assert!(check_base("http://127.example.com:8080").is_err());
+        assert!(check_base("http://localhost@example.com").is_err());
+        assert!(check_base("http://127.0.0.1@example.com").is_err());
+        assert!(check_base("http://127.0.0.2:9000/").is_ok());
+        assert!(check_base("http://LOCALHOST:8080").is_ok());
         assert!(check_base("ftp://example.com").is_err());
     }
 
